@@ -13,6 +13,7 @@ tags:
 ---
 
 import MermaidBlock from "../../components/MermaidBlock.astro";
+import Formula from "../../components/Formula.astro";
 
 ## 问题边界
 
@@ -97,6 +98,22 @@ ckpts/pi05_base_pytorch/
 
 一次完整转换记录里，原始 `pi05_base.zip` 大约 12G，解压目录约 12G，转换后的 PyTorch / safetensors artifact 约 6.8G。转换后还要检查关键 key 和 shape，例如 PaliGemma vision patch embedding、language model attention projection、Gemma expert AdaRMS modulation dense、`action_in_proj.weight`、`action_out_proj.weight`。一次真实记录中的 `model.safetensors` 有 812 个 key，`action_in_proj.weight` 为 `[1024, 32]`，`action_out_proj.weight` 为 `[32, 1024]`。这些 shape 是上线前的硬 gate：动作头维度不对，后面的 latency 数字没有意义。
 
+## 转换误差要定位到动作维度和步号
+
+先把模型转换和低精度量化分开测。第一轮比较原始模型与转换后的未量化模型，直接喂相同的预处理张量。第二轮再打开量化，沿用同一份输入。对 Pi0.5，连初始噪声张量也要保存下来，固定积分步数和时间网格。只给 JAX 和 PyTorch 传相同的随机种子，不能保证得到同一份噪声。
+
+把原始输出记为 a，待测输出记为 b。对第 i 条输入、第 h 个动作步、第 j 个控制维度，先反归一化到相同单位，再逐维计算。这里 N 是有效输入数，H 是每条输入共有的有效步数。
+
+<Formula tex={String.raw`\begin{aligned}
+d_{ihj} &= b_{ihj}-a_{ihj} \\
+E_{\max,j} &= \max_{i,h}|d_{ihj}| \\
+\mathrm{RMSE}_j &= \sqrt{\frac{1}{NH}\sum_{i,h}d_{ihj}^2}
+\end{aligned}`} />
+
+保留最大误差所在的样本和步号。对增量动作还要从同一起点解码，比较实际执行前缀的末端位置。举例说，每步同向偏 0.2 mm，连走 10 步就会偏 2 mm。把整段动作展平算余弦相似度，即使 b 恰好是 a 的两倍，只要 a 非零，分数仍是 1。
+
+如果张量对照通过，再从原始相机帧和状态重放完整处理链。此时才出现的差异，优先查相机顺序、图像裁剪、归一化统计和输出维度映射。这样可以把权重转换错误与机器人接口错误分开。
+
 ## 为什么推荐 torch + safetensors 路径
 
 低延迟 VLA 运行时通常可以同时支持 torch / safetensors 和 JAX / Orbax frontend，并让两条路径共享底层 kernel binary。但在 Thor 部署上，推荐把原始 OpenPI checkpoint 当作 source artifact，转换成 torch / safetensors 后再部署。原因很实际：
@@ -137,7 +154,7 @@ ckpts/pi05_base_pytorch/
 
 声明式权重加载表是这里最值得借鉴的工程结构。它把权重加载拆成 `WeightSource -> TransformPipeline -> WeightSink`：source 负责从 safetensors 或 Orbax 取 tensor；transform 负责 transpose、FP8 quant、FuseNorm、FusedQKV、FusedGateUp 等加载期变换；sink 负责把结果放到目标 frontend 的属性、列表或连续 buffer。Pi0.5 Thor 的 torch spec 会加载 SigLIP、PaliGemma encoder、Gemma expert decoder 以及 Pi0.5 特有的 AdaRMS modulation dense。这样做的好处是，格式差异留在 source/key mapping 层，runtime pipeline 不需要散落大量 if/else。
 
-冷启动阶段包括权重加载、FP8 activation scale calibration、autotune 和 CUDA Graph capture。典型 Pi0.5 路径第一次调用约 3 秒，之后每次调用就是 graph replay；Thor 上 2-view Pi0.5 的稳定 P50 约 44 ms，也就是约 23 Hz。实际部署记录中，`pi05_base_pytorch` 在 Thor Docker 内跑 `examples/quickstart.py`，随机图像固定 prompt smoke 得到 `(10, 7)` action，sanity PASS，reuse prompt OK，P50 约 47.5 ms / 21 Hz。这个数字是 runtime smoke，不代表任务成功率；任务成功率必须用目标任务、真实相机、真实 norm stats 和机器人闭环单独验证。
+冷启动阶段包括权重加载、FP8 activation scale calibration、autotune 和 CUDA Graph capture。典型 Pi0.5 路径第一次调用约 3 秒，之后复用 graph。Thor 上双视角 Pi0.5 的热路径 P50 约 44 ms。另一条部署记录中，`pi05_base_pytorch` 在 Thor Docker 内跑 `examples/quickstart.py`，随机图像、固定 prompt，得到 `(10, 7)` action，sanity PASS，reuse prompt OK，P50 约 47.5 ms。两条记录的输入条件不同，不能把 3.5 ms 的差值归因于模型转换。
 
 ## Thor Docker 与最小 smoke
 
@@ -163,6 +180,21 @@ docker run --rm --gpus all --runtime=nvidia --ipc=host \
 ```
 
 这个 smoke 检查的不是“机器人会不会完成任务”，而是更底层的部署条件：checkpoint 能被 safetensors 打开，norm stats 能被找到，tokenizer/cache 路径可用，CUDA kernels 可以执行，graph 能 capture 和 replay，输出 action 没有 NaN，shape 符合 `(10, 7)`，第二次调用能复用 prompt，不发生重新 capture。只有这些都通过，才应该把输出接到机器人控制器。
+
+## 47.5 ms 能否赶上 20 Hz 的重规划
+
+假设每 50 ms 发起一次重规划，串行处理一帧，要求本周期内发出新命令。按 47.5 ms 的推理中位数算，取帧同步、预处理、解码和下发合计只剩 **2.5 ms**。这只是预算算例。推理耗时取倒数约为 21 次/秒，无法据此判断有多少周期会超时。
+
+用统一时基记录第 i 次所用图像的采集时刻和首条对应命令的发出时刻。若关注的是「动作发出时，观测已经多旧」，可以按观测时效预算 D 计算超限比例。
+
+<Formula tex={String.raw`\begin{aligned}
+T_i &= t^{\rm send}_i-t^{\rm capture}_i \\
+R_{\rm late} &= \frac{1}{N}\sum_{i=1}^{N}\mathbf 1[T_i>D]
+\end{aligned}`} />
+
+这里 N 只包括已发出且时间戳齐全的请求。丢帧、取消、缺时间戳和到期未发命令要另报次数。判断调度是否赶上周期，则用每轮的计划截止时刻对照实际发出时刻。复用旧帧时，命令可以按时发出，观测却早就过期。
+
+GPU 段用同一执行流中的 [CUDA Event](https://docs.pytorch.org/docs/stable/generated/torch.cuda.Event.html) 包住 replay，等结束事件完成后读取耗时。主机侧记录完整请求的 P50、P95、P99 和样本数，直接从逐次记录算分位数，别把各段 P95 相加。上面 `--benchmark 5` 的短测只用来查通路，无法可靠估计 P99。
 
 ## 推理闭环与实时主机
 
@@ -194,4 +226,4 @@ docker run --rm --gpus all --runtime=nvidia --ipc=host \
 
 部署 ACT / Pi0.5 到 Thor 前，我会把检查分成四类。第一类是 artifact：权重格式、key count、关键 shape、config、norm stats、camera order、action spec、tokenizer/assets 必须固定。第二类是数值一致性：转换前后同输入的 action 要有可解释误差；Pi0.5 的 torch/JAX 或 production reference 应做 cosine 检查；ACT 则至少要有 PyTorch 原始 loader 与部署 loader 的输出差异报告。第三类是 runtime：容器里必须通过 import、GPU 可见性、kernel shared object、calibration cache、graph capture、reuse prompt、P50 latency 的 smoke。第四类才是机器人：动作单位、限幅、gripper 语义、控制频率、相机曝光、时间戳同步、reset hook、急停和日志。
 
-如果只看 latency，Thor 上 Pi0.5 2-view 的 44 到 48 ms 已经足够支撑约 20 Hz 的动作 chunk 推理。但机器人部署的可靠性通常死在更朴素的问题上：训练时是 wrist + base 两路图，部署时左右相机顺序反了；`norm_stats.json` 来自 DROID，实机却是 Franka；动作输出是 normalized delta pose，控制器按 absolute joint command 执行；prompt 首次设置触发 calibration，控制程序误把冷启动延迟当成实时延迟。技术博客写到最后，最重要的结论反而很工程化：先把格式和契约讲清楚，再谈优化；先 smoke，再接机器人；先证明动作张量可信，再让它驱动硬件。
+最后把三个频率分别写进部署记录：相机更新频率、策略重规划频率、控制器下发频率。一个动作块有 10 步，只说明模型输出了 10 个未来动作。主机实际执行其中几步、何时被新块覆盖、每一步用的是哪一帧观测，都需要从时间戳和动作序号还原。
