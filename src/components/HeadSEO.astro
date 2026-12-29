@@ -13,7 +13,7 @@ const {
   title = site.seoTitle,
   description = site.description,
   canonicalPath = "/",
-  image = "/img/about-bg.jpg",
+  image = "/img/rollout.png",
   type = "website"
 } = Astro.props;
 
@@ -25,6 +25,7 @@ const imageUrl = new URL(image, site.siteUrl).toString();
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="description" content={description} />
 <link rel="canonical" href={canonical} />
+<link rel="alternate" type="application/rss+xml" title="Peihong" href="/rss.xml" />
 <link rel="icon" href="/img/favicon.ico" />
 <meta property="og:type" content={type} />
 <meta property="og:site_name" content={site.title} />
@@ -38,7 +39,7 @@ const imageUrl = new URL(image, site.siteUrl).toString();
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={imageUrl} />
 <title>{title}</title>
-<script type="application/ld+json" set:html={JSON.stringify({
+<script is:inline type="application/ld+json" set:html={JSON.stringify({
   "@context": "https://schema.org",
   "@type": type === "article" ? "Article" : "WebSite",
   name: title,

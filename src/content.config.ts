@@ -1,22 +1,24 @@
-import { defineCollection, z } from "astro:content";
+import { defineCollection } from "astro:content";
+import { z } from "astro/zod";
 import { glob } from "astro/loaders";
 
 const blog = defineCollection({
-  loader: glob({ pattern: "**/*.{md,markdown,mdx}", base: "./src/content/blog" }),
-  schema: z
-    .object({
-      layout: z.string().optional(),
-      title: z.string(),
-      subtitle: z.string().optional(),
-      date: z.coerce.date(),
-      author: z.string().optional(),
-      tags: z.array(z.string()).default([]),
-      "header-img": z.string().optional(),
-      description: z.string().optional(),
-      featured: z.boolean().optional(),
-      draft: z.boolean().optional()
-    })
-    .passthrough()
+  loader: glob({
+    pattern: "**/*.{md,markdown,mdx}",
+    base: "./src/content/blog",
+  }),
+  schema: z.looseObject({
+    layout: z.string().optional(),
+    title: z.string(),
+    subtitle: z.string().optional(),
+    date: z.coerce.date(),
+    author: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+    "header-img": z.string().optional(),
+    description: z.string().optional(),
+    featured: z.boolean().optional(),
+    draft: z.boolean().optional(),
+  }),
 });
 
 const projects = defineCollection({
@@ -33,19 +35,21 @@ const projects = defineCollection({
     cover: z.string().optional(),
     coverFallback: z.string().optional(),
     coverAlt: z.string().optional(),
-    repo: z.string().url().optional(),
-    demo: z.string().url().optional(),
-    relatedPostSlug: z.string().optional(),
-    order: z.number().int().default(999)
-  })
+    repo: z.url().optional(),
+    demo: z.url().optional(),
+    relatedPosts: z.array(z.string()).default([]),
+    illustration: z.enum(["arm", "capture", "trajectory"]).optional(),
+    summary: z.string().optional(),
+    order: z.number().int().default(999),
+  }),
 });
 
 const pages = defineCollection({
   loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/pages" }),
   schema: z.object({
     title: z.string(),
-    description: z.string().optional()
-  })
+    description: z.string().optional(),
+  }),
 });
 
 export const collections = { blog, projects, pages };

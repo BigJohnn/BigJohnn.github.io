@@ -1,29 +1,32 @@
 ---
-layout:     post
-title:      "ORBSLAM3 iOS"
-subtitle:   "用于熟悉一下iOS框架"
-date:       2024-03-31
-author:     "Peihong"
-header-img: "img/post-bg-unix-linux.jpg"
+title: "在 iOS 上接入 ORB-SLAM3：一帧图像如何进入跟踪线程"
+subtitle: "从相机与 IMU 的时间同步说起"
+description: "结合 iOS 端的线程流程图，梳理图像、加速度和角速度数据如何汇合，以及跟踪异常时可以检查哪些时间戳。"
+date: 2024-03-31
+author: "Peihong"
 tags:
-    - ORB_SLAM3
-    - iOS
+  - ORB_SLAM3
+  - iOS
 ---
 
-帮助理清思路，便于debug。
+相机送来一帧图像时，IMU 往往已经送来了多组加速度和角速度读数。把 ORB-SLAM3 接到 iOS 上时，我先要解决一个问题：**这一帧图像应该和哪一段运动数据一起交给跟踪线程？**
 
-![img](/img/orb_slam3_ios-processor.png)
+我在 iOS 端完成了依赖库编译、相机与 IMU 数据采集和同步，以及两种传感器的联合离线标定。为了调试时能沿着数据流找到对应的代码，我把各个线程的处理步骤画在了同一张图里。
 
-RoadMap
+## 沿着一帧图像读图
 
-0.依赖库编译，环境搭建 done
+[![ORB-SLAM3 在 iOS 上的线程流程图，右侧为图像与 IMU 输入和跟踪，左侧为局部建图与回环检测](/img/orb_slam3_ios-processor.png)](/img/orb_slam3_ios-processor.png)
 
-1.传感器数据获取&同步 done
+[打开高清原图，放大查看函数和分支](/img/orb_slam3_ios-processor.png)
 
-2.传感器（cam + imu）离线标定 done
+先看图的右半边。红色和橙色是两路输入，黄色是它们汇合的地方。
 
-3.连续稳定tracking doing
+1. **图像进入主线程。** 在右上角找到 `processImage`，这里准备跟踪所需的图像，并启动跟踪线程。
+2. **IMU 数据进入队列。** 橙色分支里，先按时间对齐加速度和角速度读数，再把配好的测量值放进队列。
+3. **跟踪线程取出一段测量值。** 黄色分支里，跟踪线程按图像时间戳从队列中取出对应的 IMU 数据。沿着 `TrackMonocular`、`GrabImageMonocular` 和 `Track` 往下看，就能找到创建当前帧、检查帧间时间和处理跟踪状态的代码。
 
-4.cam-imu在线标定 todo
+## 调试时先看哪两个时间戳？
 
-5.渲染 todo
+假设画面在某一帧突然跳变，我会先对照**上一帧和当前帧的图像时间戳**，检查时间是否倒退、间隔是否异常。再用这两个时刻划出一个窗口，查看送入跟踪线程的 IMU 样本是否覆盖了这段运动，尤其留意窗口边界处有没有漏掉或重复取用的样本。
+
+这也是我把两路输入画在一起的原因。即使相机和 IMU 各自都在持续输出，只有把它们放回同一条时间轴，才能判断跟踪线程拿到的图像和运动数据是否描述了同一段动作。

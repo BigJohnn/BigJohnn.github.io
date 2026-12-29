@@ -1,114 +1,337 @@
 ---
-import { getCollection } from "astro:content";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import PostCard from "../components/PostCard.astro";
-import ProjectCard from "../components/ProjectCard.astro";
+import Arm from "../components/Arm.astro";
 import { site } from "../data/site";
+import { getPublishedPosts, getProjects } from "../utils/content";
 import { formatZhDate, toLegacyPath } from "../utils/legacy";
-import { toTagSlug } from "../utils/tags";
-import { getFeaturedItems, getFeaturedProjectRelatedPostIds } from "../utils/featured";
 
-const blogEntries = (await getCollection("blog"))
-  .filter((entry) => !entry.data.draft)
-  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-
-const featuredItems = (await getFeaturedItems()).slice(0, 3);
-const featuredProjectRelatedPostIds = await getFeaturedProjectRelatedPostIds(featuredItems.length);
-const latestEntries = blogEntries.filter((entry) => !featuredProjectRelatedPostIds.has(entry.id));
-
-const tagSet = new Set<string>();
-for (const entry of blogEntries) {
-  for (const tag of entry.data.tags ?? []) {
-    tagSet.add(tag);
-  }
-}
-const tags = [...tagSet].sort((a, b) => a.localeCompare(b, "zh-CN")).slice(0, 18);
+const projects = (await getProjects())
+  .filter((p) => p.featured)
+  .sort((a, b) => a.order - b.order)
+  .slice(0, 3);
+const posts = (await getPublishedPosts()).sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
 ---
 
-<BaseLayout title={site.seoTitle} description={site.description} canonicalPath="/">
-  <main>
-    <section class="shell hero">
-      <span class="hero__eyebrow">Peihong</span>
-      <h1>Robotics Learning Systems for Real Hardware.</h1>
-      <p>
-        我关注机器人系统、三维视觉与具身智能。近期工作贯穿多模态数据采集、工具标定、轨迹复现和策略评估，把硬件、数据与模型连接成可验证、可诊断的实验闭环。
-      </p>
-      <div class="hero__links" aria-label="Profile links">
-        <a href={site.social.github}>GitHub</a>
-        <a href="/projects/">Projects</a>
-        <a href="/blog/">Notes</a>
+<BaseLayout title={site.seoTitle} description={site.description}>
+  <main class="shell">
+    <section class="intro">
+      <div>
+        <div class="kicker">PEIHONG / ROBOTICS ENGINEER</div>
+        <h1>让机器人<br />学会<span>动手。</span></h1>
+        <p>
+          你好，我是
+          Peihong。我做机器人学习与三维视觉，研究怎样把人的示范变成机械臂能在真实环境中复现的动作。
+        </p>
+        <div class="links">
+          <a href="#work">探索项目 <span>↓</span></a>
+          <a href={site.social.github}>GitHub ↗</a>
+        </div>
+      </div>
+      <Arm />
+    </section>
+    <section id="work">
+      <header><h2>精选项目</h2><a href="/projects/">全部项目 →</a></header>
+      <div class="works">
+        {
+          projects.map((p, i) => (
+            <a class="work" href={p.href}>
+              <div class="art">
+                <small>0{i + 1}</small>
+                <svg
+                  viewBox="0 0 300 160"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                >
+                  {p.illustration === "arm" ? (
+                    <g>
+                      {[0, 1, 2, 3].map((n) => (
+                        <path
+                          d={`M${60 + n * 10} 124L${150 + n * 10} 153L${240 + n * 10} 124`}
+                          opacity=".2"
+                        />
+                      ))}
+                      <path
+                        d="M66 109l84 -27 84 27v14l-84 28 -84 -28Z"
+                        fill="#b4bfca"
+                      />
+                      <path d="M66 109l84 -27 84 27 -84 28Z" fill="#fff" />
+                      <ellipse
+                        cx="150"
+                        cy="109"
+                        rx="19"
+                        ry="7"
+                        fill="#202833"
+                      />
+                      <rect
+                        x="139"
+                        y="47"
+                        width="22"
+                        height="48"
+                        rx="5"
+                        fill="#ff5c24"
+                      />
+                      <ellipse cx="150" cy="49" rx="11" ry="4" fill="#ffad84" />
+                      <path d="M100 19h100v20h-100Z" fill="white" />
+                      <path
+                        d="M111 39v36h28V64h-14V39ZM189 39v36h-28V64h14V39Z"
+                        fill="#232c36"
+                      />
+                      <path
+                        d="M150 95v15"
+                        stroke="#ff5c24"
+                        stroke-dasharray="3 3"
+                      />
+                    </g>
+                  ) : p.illustration === "capture" ? (
+                    <g>
+                      {[0, 1, 2].map((n) => (
+                        <g
+                          transform={`translate(${52 + n * 45} ${24 + n * 13}) skewY(-12)`}
+                        >
+                          <rect
+                            width="105"
+                            height="84"
+                            rx="6"
+                            fill={n === 2 ? "#fff" : "#cac8be"}
+                          />
+                          <path d="M8 22V9h15m59 0h15v13M8 62v13h15m59 0h15V62" />
+                          <circle cx="52" cy="42" r="23" fill="#232c36" />
+                          <circle cx="52" cy="42" r="13" fill="#ff5c24" />
+                          <circle
+                            cx="56"
+                            cy="38"
+                            r="4"
+                            fill="white"
+                            stroke="none"
+                          />
+                        </g>
+                      ))}
+                    </g>
+                  ) : (
+                    <g>
+                      {Array.from({ length: 10 }, (_, j) => (
+                        <path
+                          d={`M35 ${105 + j * 3} C103 ${134 - j * 8} 97 ${15 + j * 3} 155 ${70 + j * 4} S219 ${119 - j * 6} 266 ${36 - j}`}
+                          stroke={j === 4 ? "#fc5019" : "currentColor"}
+                          stroke-width={j === 4 ? 4 : 1}
+                          opacity={j === 4 ? 1 : 0.48}
+                        />
+                      ))}
+                      <circle cx="35" cy="117" r="6" fill="white" />
+                      <circle cx="266" cy="32" r="6" fill="#ff5c24" />
+                    </g>
+                  )}
+                </svg>
+              </div>
+              <h3>
+                {p.title} <span>↗</span>
+              </h3>
+              <p>{p.summary ?? p.description}</p>
+            </a>
+          ))
+        }
       </div>
     </section>
-
-    <section class="shell section capability-strip">
-      <div class="section__title">
-        <h2>从数据可信到实机可验证</h2>
-        <a href="/projects/umi-trajectory-gt/">查看近期测量与复现工作</a>
-      </div>
-      <div class="capability-grid">
-        <article>
-          <span>01</span>
-          <h3>数据可追溯</h3>
-          <p>保留原始记录、时间对齐依据和标定状态，将采集、回放与质检连起来，让训练数据的来源和处理过程可以核对。</p>
-        </article>
-        <article>
-          <span>02</span>
-          <h3>执行可验证</h3>
-          <p>通过工具标定、坐标注册、单臂回放与外部测量，区分轨迹重建和硬件执行误差，逐步完善端到端验收。</p>
-        </article>
-        <article>
-          <span>03</span>
-          <h3>失败可定位</h3>
-          <p>把阶段评分、场景恢复、轨迹记录和训练诊断放入同一工作流，让一次失败留下证据，指导下一轮实验。</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="shell section">
-      <div class="section__title">
-        <h2>精选项目</h2>
-        <a href="/projects/">查看全部</a>
-      </div>
-      <div class="grid grid--three">
-        {featuredItems.map((project) => (
-          <ProjectCard
-            href={project.href}
-            title={project.title}
-            description={project.description}
-            status={project.status}
-            tech={project.tech}
-          />
-        ))}
-      </div>
-    </section>
-
-    <section class="shell section">
-      <div class="section__title">
-        <h2>最新文章</h2>
-        <a href="/blog/">进入文章列表</a>
-      </div>
-      <div class="grid grid--two">
-        {latestEntries.slice(0, 6).map((entry) => (
-          <PostCard
-            href={toLegacyPath(entry.id, entry.data.date)}
-            title={entry.data.title}
-            subtitle={entry.data.subtitle}
-            description={entry.data.description}
-            dateLabel={formatZhDate(entry.data.date)}
-            tags={entry.data.tags}
-          />
-        ))}
-      </div>
-    </section>
-
-    <section class="shell section">
-      <div class="section__title">
-        <h2>主题标签</h2>
-        <a href="/tags/">查看归档</a>
-      </div>
-      <div class="tag-list">
-        {tags.map((tag) => <a class="tag" href={`/tags/${toTagSlug(tag)}/`}>{tag}</a>)}
-      </div>
+    <section class="notes">
+      <header><h2>实验笔记</h2><a href="/blog/">全部文章 →</a></header>
+      {
+        posts.slice(0, 5).map((post) => (
+          <a class="note" href={toLegacyPath(post.id, post.data.date)}>
+            <time datetime={post.data.date.toISOString()}>
+              {formatZhDate(post.data.date)}
+            </time>
+            <>
+              <strong>{post.data.title}</strong>
+              <span>↗</span>
+            </>
+          </a>
+        ))
+      }
     </section>
   </main>
 </BaseLayout>
+<style>
+  .intro {
+    display: grid;
+    grid-template-columns: 46fr 54fr;
+    align-items: center;
+    gap: 3%;
+    padding: clamp(42px, 5vw, 80px) 0;
+  }
+  .kicker,
+  small {
+    font:
+      600 12px ui-monospace,
+      Menlo,
+      monospace;
+    letter-spacing: 0.1em;
+  }
+  .kicker {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .kicker:before {
+    content: "";
+    width: 25px;
+    height: 3px;
+    background: #ff5420;
+  }
+  h1 {
+    font-size: clamp(54px, 6.5vw, 86px);
+    line-height: 1.12;
+    letter-spacing: -0.055em;
+    margin: 26px 0 22px;
+    font-weight: 850;
+  }
+  h1 span {
+    color: #ee4c14;
+  }
+  p {
+    color: var(--muted);
+    margin: 0;
+    line-height: 1.85;
+  }
+  .intro p {
+    max-width: 26em;
+    font-size: 17px;
+  }
+  .links {
+    display: flex;
+    gap: 25px;
+    align-items: center;
+    margin-top: 30px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  a {
+    color: var(--text);
+  }
+  a:hover {
+    text-decoration: none;
+    color: var(--accent);
+  }
+  .links a:first-child {
+    background: var(--text);
+    color: white;
+    padding: 12px 22px;
+    border-radius: 7px;
+  }
+  .links a:first-child:hover {
+    background: var(--accent);
+  }
+  .links span {
+    margin-left: 15px;
+  }
+  section + section {
+    border-top: 1px solid var(--border-strong);
+    padding: 36px 0 54px;
+    scroll-margin-top: 72px;
+  }
+  header,
+  h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  h2 {
+    font-size: 26px;
+    margin: 0;
+  }
+  header {
+    margin-bottom: 22px;
+  }
+  header a,
+  time {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .works {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .art {
+    position: relative;
+    border-radius: 10px;
+    background: #e7edf1;
+    overflow: hidden;
+  }
+  .work:nth-child(2) .art {
+    background: #f3ede2;
+  }
+  .work:nth-child(3) .art {
+    background: #e3eeea;
+  }
+  small {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    color: var(--text);
+    padding: 5%;
+  }
+  h3 {
+    margin: 18px 0 8px;
+    font-size: 19px;
+    line-height: 1.4;
+  }
+  .work p {
+    font-size: 15px;
+  }
+  .note {
+    display: grid;
+    grid-template-columns: 150px 1fr auto;
+    align-items: center;
+    padding: 20px 0;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    svg {
+      transition: transform 0.3s;
+    }
+    .work:hover svg {
+      transform: scale(1.06);
+    }
+  }
+  @media (max-width: 800px) {
+    .intro,
+    .works {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+    .intro {
+      padding: 40px 0 32px;
+    }
+    .intro p {
+      font-size: 16px;
+    }
+    h1 {
+      font-size: clamp(52px, 13vw, 70px);
+      margin: 20px 0 15px;
+    }
+    .links {
+      margin-top: 22px;
+    }
+    .note {
+      grid-template-columns: 1fr auto;
+      gap: 4px;
+    }
+    time {
+      grid-column: 1/-1;
+    }
+    section + section {
+      padding: 26px 0 36px;
+    }
+  }
+</style>

@@ -6,19 +6,29 @@
   "homepage": "https://bigjohnn.github.io/",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
-    "preview": "astro preview"
+    "build": "astro build && node scripts/media.mjs",
+    "preview": "astro preview",
+    "check": "astro check",
+    "release": "astro build && node scripts/media.mjs --diagrams",
+    "test": "node scripts/verify.mjs",
+    "browser": "node scripts/browser.mjs"
   },
   "devDependencies": {
+    "@astrojs/check": "0.9.4",
+    "@astrojs/language-server": "2.15.4",
     "@astrojs/mdx": "^5.0.3",
     "@astrojs/rss": "^4.0.18",
     "@astrojs/sitemap": "^3.7.2",
     "astro": "^6.1.7",
     "katex": "^0.16.45",
     "mermaid": "^11.14.0",
+    "parse5": "^8.1.1",
+    "playwright-core": "^1.66.1",
+    "prettier-plugin-astro": "0.14.1",
     "rehype-autolink-headings": "^7.1.0",
     "rehype-slug": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "sharp": "^0.34.5",
     "typescript": "^5.8.3",
     "zod": "^3.25.28"
   }

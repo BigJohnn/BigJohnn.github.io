@@ -2,7 +2,7 @@
 title: ACT / Pi0.5 Thor 推理部署
 description: 面向机器人策略模型的部署工程实践，覆盖 ACT 打包、Pi0.5 OpenPI/Orbax 到 safetensors 转换、Thor 推理 smoke。
 publishedAt: 2026-06-09
-featured: true
+featured: false
 status: 技术博客
 tech:
   - ACT
@@ -14,7 +14,7 @@ tags:
   - VLA
   - Robotics Deployment
   - Inference
-relatedPostSlug: 2026-06-09-act-pi05-thor-deployment
+relatedPosts: [2026-06-09-act-pi05-thor-deployment]
 order: 2
 ---
 

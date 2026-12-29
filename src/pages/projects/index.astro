@@ -1,10 +1,10 @@
 ---
 import PageLayout from "../../layouts/PageLayout.astro";
 import ProjectCard from "../../components/ProjectCard.astro";
-import { getAllProjectItems } from "../../utils/featured";
+import { getProjects } from "../../utils/content";
 import { formatZhDate } from "../../utils/legacy";
 
-const projectItems = await getAllProjectItems();
+const projectItems = await getProjects();
 ---
 
 <PageLayout title="项目" description="项目与结构化作品页，按最后更新时间排列。" canonicalPath="/projects/">

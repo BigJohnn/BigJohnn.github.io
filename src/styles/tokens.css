@@ -1,5 +1,5 @@
 :root {
-  --bg: #ffffff;
+  --bg: #fcfcf9;
   --bg-strong: #f7f8fa;
   --surface: #ffffff;
   --surface-strong: #f7f8fa;
@@ -8,12 +8,12 @@
   --muted-light: #858e9b;
   --border: #e5e7eb;
   --border-strong: #d1d5db;
-  --accent: #1d4ed8;
-  --accent-strong: #1e40af;
-  --accent-soft: #eff6ff;
+  --accent: #b6380c;
+  --accent-strong: #8a2807;
+  --accent-soft: #fff1e8;
   --shadow: none;
   --radius: 8px;
   --radius-sm: 6px;
-  --content: 66rem;
+  --content: 71rem;
   --measure: 44rem;
 }

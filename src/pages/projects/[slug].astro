@@ -1,4 +1,6 @@
 ---
+import { getPublishedPosts } from "../../utils/content";
+import { toLegacyPath } from "../../utils/legacy";
 import { getCollection, render } from "astro:content";
 import PageLayout from "../../layouts/PageLayout.astro";
 import MediaImage from "../../components/MediaImage.astro";
@@ -12,6 +14,12 @@ export async function getStaticPaths() {
 }
 
 const { project } = Astro.props;
+const posts = await getPublishedPosts();
+const related = project.data.relatedPosts.map((id: string) => {
+  const post = posts.find(item => item.id === id);
+  if (!post) throw new Error(`${project.id}: missing or unpublished post ${id}`);
+  return post;
+});
 const { Content } = await render(project);
 const wideProseIds = new Set([
   "ego-umi-data-collection",
@@ -51,7 +59,10 @@ const wideProseIds = new Set([
     <div class="tag-list">
       {project.data.repo && <a class="tag" href={project.data.repo}>Repository</a>}
       {project.data.demo && <a class="tag" href={project.data.demo}>Demo</a>}
-      {project.data.relatedPostSlug && <a class="tag" href="/blog/">关联文章已迁入 Blog</a>}
     </div>
+    {related.length > 0 && <aside class="section">
+      <h2>相关文章</h2>
+      {related.map(post => <p><a href={toLegacyPath(post.id, post.data.date)}>{post.data.title} →</a></p>)}
+    </aside>}
   </section>
 </PageLayout>

@@ -1,9 +1,9 @@
 ---
-import { getCollection } from "astro:content";
+import { getPublishedPosts } from "../../utils/content";
 import PageLayout from "../../layouts/PageLayout.astro";
 import { toTagSlug } from "../../utils/tags";
 
-const blogEntries = await getCollection("blog");
+const blogEntries = await getPublishedPosts();
 const counts = new Map<string, number>();
 
 for (const entry of blogEntries) {

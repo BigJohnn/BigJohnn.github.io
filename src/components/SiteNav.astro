@@ -4,10 +4,28 @@ import { navItems } from "../data/nav";
 
 <header class="site-nav">
   <div class="site-nav__inner">
-    <a class="site-nav__brand" href="/">Peihong</a>
+    <a class="site-nav__brand" href="/"
+      ><svg width="27" height="27" viewBox="0 0 28 28" aria-hidden="true"
+        ><path fill="currentColor" d="M0 27V1h15a9 9 0 0 1 0 18H7v8Z"
+        ></path><circle fill="#ff5926" cx="15" cy="10" r="4"></circle></svg
+      >Peihong</a
+    >
     <nav aria-label="Main navigation">
       <ul class="site-nav__links">
-        {navItems.map((item) => <li><a href={item.href}>{item.label}</a></li>)}
+        {
+          navItems.map((item) => (
+            <li>
+              <a
+                aria-current={
+                  Astro.url.pathname === item.href ? "page" : undefined
+                }
+                href={item.href}
+              >
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
       </ul>
     </nav>
   </div>

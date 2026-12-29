@@ -1,10 +1,11 @@
 ---
-import { getCollection, render } from "astro:content";
+import { getPublishedPosts } from "../utils/content";
+import { render } from "astro:content";
 import PostLayout from "../layouts/PostLayout.astro";
 import { formatZhDate, toLegacySegments } from "../utils/legacy";
 
 export async function getStaticPaths() {
-  const posts = await getCollection("blog");
+  const posts = await getPublishedPosts();
   return posts.map((post) => ({
     params: { slug: toLegacySegments(post.id, post.data.date).join("/") },
     props: { post }

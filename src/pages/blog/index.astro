@@ -1,11 +1,10 @@
 ---
-import { getCollection } from "astro:content";
+import { getPublishedPosts } from "../../utils/content";
 import PageLayout from "../../layouts/PageLayout.astro";
 import PostCard from "../../components/PostCard.astro";
 import { formatZhDate, toLegacyPath } from "../../utils/legacy";
 
-const blogEntries = (await getCollection("blog"))
-  .filter((entry) => !entry.data.draft)
+const blogEntries = (await getPublishedPosts())
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 
 ---

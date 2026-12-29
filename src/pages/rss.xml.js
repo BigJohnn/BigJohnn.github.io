@@ -1,10 +1,10 @@
+import { getPublishedPosts } from "../utils/content";
 import rss from "@astrojs/rss";
-import { getCollection } from "astro:content";
 import { site } from "../data/site";
 import { toLegacyPath } from "../utils/legacy";
 
 export async function GET(context) {
-  const posts = (await getCollection("blog")).sort((a, b) => b.data.date - a.data.date);
+  const posts = (await getPublishedPosts()).sort((a, b) => b.data.date - a.data.date);
 
   return rss({
     title: site.title,
